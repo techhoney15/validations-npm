@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24, 26]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:pkg
+      - uses: actions/upload-artifact@v7
+        if: matrix.node == 24
+        with:
+          name: dist
+          path: dist
+
+  node18-smoke:
+    name: Smoke test built package (Node 18)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 18
+      - name: require() the CommonJS build
+        run: node -e "const v = require('./dist/index.cjs'); if (!v.isValidEmail('a+b@example.com') || v.detectLanguage('Hello').name !== 'english') process.exit(1); console.log('CJS OK')"
+      - name: import the ESM build
+        run: node --input-type=module -e "import { isValidEmail, detectLanguage } from './dist/index.js'; if (!isValidEmail('a+b@example.com') || detectLanguage('Hello').name !== 'english') process.exit(1); console.log('ESM OK')"

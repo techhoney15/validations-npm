@@ -1,17 +1,43 @@
 {
   "name": "check-javascript-typescript-validations",
-  "version": "1.0.15",
-  "description": "To check all the validations related to javascript and typescript.",
-  "main": "dist/validators.js",
-  "types": "dist/validators.d.ts",
+  "version": "2.0.0",
+  "description": "Zero-dependency, tree-shakeable, fully typed validators for JavaScript & TypeScript: email, URL, dates, passwords, UUID, IP, JWT, IBAN, credit cards, Aadhaar, PAN, GSTIN, IFSC, UPI, language detection and more.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
-    "build": "npx tsc && node dist/validators.js",
-    "prepublishOnly": "npm run build",
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check:pkg": "publint && attw --pack .",
+    "prepublishOnly": "npm run lint && npm run typecheck && npm run test && npm run build",
     "push": "git add . && git commit -m \"update\" && git push origin main"
   },
-  "files": [
-    "dist/**/*"
-  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/techhoney15/validations-npm.git"
@@ -22,63 +48,49 @@
     "url": "https://github.com/techhoney15/validations-npm/issues"
   },
   "homepage": "https://github.com/techhoney15/validations-npm#readme",
-  "devDependencies": {
-    "@types/node": "^20.12.12",
-    "ts-node": "^10.9.2",
-    "typescript": "^5.4.5"
-  },
-  "dependencies": {
-    "moment": "^2.30.1"
-  },
   "keywords": [
-    "React Native",
-    "Node JS",
-    "Next JS",
-    "Nest JS",
-    "Angular",
-    "React JS",
-    "Validations",
-    "TypeScript",
-    "JavaScript",
-    "Date-Validations",
-    "Date",
-    "moment",
-    "Detect-Language",
-    "Language-Detection",
-    "Language",
-    "Locale",
-    "i18n",
-    "Internationalization",
-    "Localization",
-    "i18n-js",
-    "i18n-js-validations",
-    "i18n-js-validations-npm",
-    "i18n-js-validations-npm-package",
-    "i18n-js-validations-npm-package-validations",
-    "validations-npm",
-    "validations-npm-package",
-    "validations-npm-package-validations",
-    "validations-npm-package-validations-js",
-    "validations-npm-package-validations-js-ts",
-    "validations-npm-package-validations-js-ts-validations",
-    "validations-npm-package-validations-js-ts-validations-js",
-    "validations-npm-package-validations-js-ts-validations-js-ts",
-    "isValidEmail",
-    "deepCloneArray",
-    "variableIsEmpty",
-    "checkIsNumber",
-    "isValidPhoneNumber",
-    "isStrongPassword",
-    "isValidDate",
-    "removeDuplicatesFromArray",
-    "sortArray",
-    "removeDuplicatesAndSortArray",
-    "compareTwoStrings",
-    "differenceOfTwoDates",
-    "detectLanguage",
-    "validateUsername",
-    "validateURL",
-    "validateCreditCard",
-    "validateIndianPAN"
-  ]
+    "validation",
+    "validator",
+    "validators",
+    "typescript",
+    "javascript",
+    "form-validation",
+    "email-validation",
+    "url-validation",
+    "password-strength",
+    "credit-card",
+    "luhn",
+    "iban",
+    "uuid",
+    "ip-address",
+    "jwt",
+    "semver",
+    "date-difference",
+    "age-calculator",
+    "language-detection",
+    "aadhaar",
+    "pan",
+    "gstin",
+    "ifsc",
+    "upi",
+    "pincode",
+    "india",
+    "postal-code",
+    "coordinates",
+    "react-native",
+    "zero-dependency"
+  ],
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.6",
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "publint": "^0.3.25",
+    "tsup": "^8.5.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^4.1.12"
+  }
 }

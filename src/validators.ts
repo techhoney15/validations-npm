@@ -1,237 +1,160 @@
-import moment from "moment";
-import { DateDifferenceResult, MixedType } from "./types";
+import { hasValidCalendarPrefix, toFiniteNumber, toInputString } from "./internal";
 
-// Email is valid or not
-export function isValidEmail(email: string): boolean {
-  const emailRegex = /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w\w+)+$/;
-  if (emailRegex.test(email) == false) {
-    return false;
-  } else {
-    return true;
+const EMAIL_REGEX =
+  /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/;
+
+/**
+ * Checks whether a string is a valid email address (practical RFC 5322 subset).
+ * Supports plus-addressing and subdomains; requires a TLD of at least 2 letters and rejects
+ * consecutive/leading/trailing dots.
+ */
+export function isValidEmail(email: unknown): boolean {
+  if (typeof email !== "string" || email.length > 254) return false;
+  const at = email.lastIndexOf("@");
+  if (at < 1 || at > 64) return false;
+  return EMAIL_REGEX.test(email);
+}
+
+/**
+ * Deep clones any value. Uses `structuredClone` when available (keeps `Date`, `Map`, `Set`, …) and
+ * falls back to a JSON round-trip (e.g. on runtimes without `structuredClone` or for values containing
+ * functions).
+ */
+export function deepClone<T>(value: T): T {
+  if (value === null || typeof value !== "object") return value;
+  if (typeof globalThis.structuredClone === "function") {
+    try {
+      return globalThis.structuredClone(value);
+    } catch {
+      // Not cloneable (e.g. contains functions) – fall back to JSON.
+    }
   }
+  return JSON.parse(JSON.stringify(value)) as T;
 }
 
-// Deep Clone an Array
-export function deepCloneArray(arr: MixedType[]): boolean {
-  return JSON.parse(JSON.stringify(arr));
+/** Deep clones an array. See {@link deepClone}. */
+export function deepCloneArray<T>(arr: T[]): T[] {
+  return deepClone(arr);
 }
 
-// Variable is empty or not
-export function variableIsEmpty(inputValue: any): boolean {
-  if (inputValue == undefined) {
-    return true;
-  } else if (inputValue == null) {
-    return true;
-  } else if (inputValue.trim() == "") {
-    return true;
-  } else {
-    return false;
-  }
+/** Returns `true` for `null`, `undefined` and blank strings. Never throws. */
+export function variableIsEmpty(inputValue: unknown): boolean {
+  if (inputValue === undefined || inputValue === null) return true;
+  if (typeof inputValue === "string") return inputValue.trim() === "";
+  return false;
 }
 
-// // Check your text is arabic or not
-// export function isTextArabic(text: string): boolean {
-//   const arabicRegex = /^[\u0600-\u06FF\s]*$/;
-//   if (arabicRegex.test(text) || text === "") {
-//     return true;
-//   } else {
-//     return false;
-//   }
-// }
-
-// // Check your text is english or not
-// export function isTextEnglish(text: string): boolean {
-//   const englishRegex = /[^a-zA-Z\s]/g;
-//   if (englishRegex.test(text) || text === "") {
-//     return false;
-//   } else {
-//     return true;
-//   }
-// }
-
-// Check value is number or not
-export function checkIsNumber(num: any): boolean {
-  if (typeof num === "number") {
-    return true;
-  } else {
-    return false;
-  }
+/** Returns `true` only for finite numbers (`NaN` and `±Infinity` are rejected). */
+export function checkIsNumber(num: unknown): num is number {
+  return typeof num === "number" && Number.isFinite(num);
 }
 
-// Check valid phone number
-export function isValidPhoneNumber(
-  phoneNumber: string,
-  requiredLength = 6
-): boolean {
-  if (String(phoneNumber).length < requiredLength) {
-    return false;
-  }
-  const _phone = String(phoneNumber);
-  const phoneRegex = /^\+?[1-9]\d{1,14}$/; // E.164 format
-  return phoneRegex.test(_phone);
+/** Returns `true` for finite numbers and numeric strings such as `"42"`, `"-3.14"` or `"1e3"`. */
+export function isNumeric(value: unknown): boolean {
+  return toFiniteNumber(value) !== null;
 }
 
-// Check Password is strong or not
-export function isStrongPassword(password: string | number): boolean {
-  const _password = String(password);
-  // At least one lowercase letter, one uppercase letter, one digit, and one special character, minimum 8 characters
-  const strongPasswordRegex =
-    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/;
-  return strongPasswordRegex.test(_password);
+/**
+ * Checks a phone number against the E.164 format (optional `+`, no leading zero, up to 15 digits) and
+ * a minimum length. For country-aware validation use `phone-number-validation-js`.
+ */
+export function isValidPhoneNumber(phoneNumber: string | number, requiredLength = 6): boolean {
+  const phone = toInputString(phoneNumber);
+  if (phone === null || phone.length < requiredLength) return false;
+  return /^\+?[1-9]\d{1,14}$/.test(phone);
 }
 
-// Check Date is valid or not
-export function isValidDate(date: any): boolean {
-  const parsedDate = Date.parse(date);
-  return !isNaN(parsedDate);
+/**
+ * Checks whether a value can be parsed as a valid date. `YYYY-MM-DD` strings must also be real
+ * calendar dates (`2024-02-31` is rejected, `2024-02-29` is accepted).
+ */
+export function isValidDate(date: unknown): boolean {
+  if (date instanceof Date) return !Number.isNaN(date.getTime());
+  if (typeof date === "number")
+    return Number.isFinite(date) && !Number.isNaN(new Date(date).getTime());
+  if (typeof date !== "string") return false;
+  const trimmed = date.trim();
+  if (trimmed === "" || !hasValidCalendarPrefix(trimmed)) return false;
+  return !Number.isNaN(Date.parse(trimmed));
 }
 
-// Remove Duplicates from array
+/** Returns a new array without duplicates (first occurrence wins). Does not mutate the input. */
 export function removeDuplicatesFromArray<T>(array: T[]): T[] {
-  if (Array.isArray(array) && array.length > 0) {
-    return array.filter((value, index, self) => self.indexOf(value) === index);
-  } else {
-    return array;
-  }
-}
-// Sort array
-export function sortArray<T extends number | string>(
-  array: T[],
-  ascending: boolean = true
-): T[] {
-  if (Array.isArray(array) && array.length > 0) {
-    return array.sort((a, b) => {
-      if (ascending) {
-        return a < b ? -1 : a > b ? 1 : 0;
-      } else {
-        return a > b ? -1 : a < b ? 1 : 0;
-      }
-    });
-  } else {
-    return array;
-  }
+  if (!Array.isArray(array)) return [];
+  return Array.from(new Set(array));
 }
 
-// Remove duplicates and sort an array
+/** Returns a sorted copy of an array of numbers or strings. Does not mutate the input. */
+export function sortArray<T extends number | string>(array: T[], ascending: boolean = true): T[] {
+  if (!Array.isArray(array)) return [];
+  return [...array].sort((a, b) => {
+    const order = a < b ? -1 : a > b ? 1 : 0;
+    return ascending ? order : -order;
+  });
+}
+
+/** Removes duplicates and returns a sorted copy. Does not mutate the input. */
 export function removeDuplicatesAndSortArray<T extends number | string>(
   array: T[],
-  ascending: boolean = true
+  ascending: boolean = true,
 ): T[] {
-  const arr = removeDuplicatesFromArray(array);
-  const newArr = sortArray(array, ascending);
-  return newArr;
+  return sortArray(removeDuplicatesFromArray(array), ascending);
 }
 
-// Compare 2 strings are equal or not
-export function compareTwoStrings(str1: string, str2: string): boolean {
-  if (typeof str1 != "string" && typeof str2 != "string") {
-    return false;
-  } else if (variableIsEmpty(str1)) {
-    return false;
-  } else if (variableIsEmpty(str2)) {
-    return false;
-  } else if (str1.length != str2.length) {
-    return false;
-  } else {
-    var _NUM1 = "";
-    var _NUM2 = "";
-    for (var i = 0; i < String(str1).length; i++) {
-      _NUM1 = _NUM1 + "" + str1.charCodeAt(i);
-      _NUM2 = _NUM2 + "" + str2.charCodeAt(i);
-    }
-    if (String(_NUM1) === String(_NUM2)) {
-      return true;
-    } else {
-      return false;
-    }
-  }
+/** Returns `true` when both values are non-blank strings with identical content (case-sensitive). */
+export function compareTwoStrings(str1: unknown, str2: unknown): boolean {
+  if (typeof str1 !== "string" || typeof str2 !== "string") return false;
+  if (variableIsEmpty(str1) || variableIsEmpty(str2)) return false;
+  return str1 === str2;
 }
 
-// Get Difference between 2 dates
-export function differenceOfTwoDates(
-  _startDate: Date | string = new Date(),
-  _endDate: string
-): DateDifferenceResult {
-  if (!_endDate) {
-    return {
-      status: 404,
-      error: "error",
-      message: "End date is required",
-    };
+/**
+ * Returns `true` for `null`, `undefined`, blank strings, empty arrays, empty `Map`/`Set` and plain
+ * objects without own keys.
+ */
+export const checkDataEmptyOrNot = (_data: unknown): boolean => {
+  if (_data === undefined || _data === null) return true;
+  if (typeof _data === "string") return _data.trim().length === 0;
+  if (Array.isArray(_data)) return _data.length === 0;
+  if (_data instanceof Map || _data instanceof Set) return _data.size === 0;
+  if (typeof _data === "object") {
+    const proto = Object.getPrototypeOf(_data);
+    if (proto === Object.prototype || proto === null) return Object.keys(_data).length === 0;
   }
-
-  const startDateTime = moment(_startDate).format();
-  const endDateTime = moment(_endDate).format();
-
-  const startDate = moment(startDateTime);
-  const endDate = moment(endDateTime);
-
-  if (!startDate.isValid() || !endDate.isValid()) {
-    return {
-      status: 400,
-      error: "error",
-      message: "Invalid date format",
-    };
-  }
-
-  if (endDate.isBefore(startDate)) {
-    return {
-      status: 404,
-      error: "error",
-      message: "End date should be greater than start date",
-    };
-  }
-
-  const duration = moment.duration(endDate.diff(startDate));
-
-  const remainingDays = duration.days();
-  const remainingHours = duration.hours();
-  const remainingMinutes = duration.minutes();
-  const remainingSeconds = duration.seconds();
-
-  return {
-    days: remainingDays,
-    hours: remainingHours,
-    minutes: remainingMinutes,
-    seconds: remainingSeconds,
-  };
-}
-
-export const checkDataEmptyOrNot = (_data: any) => {
-  if (_data == undefined) {
-    return true;
-  } else if (_data == null) {
-    return true;
-  } else if (Array.isArray(_data) && _data.length === 0) {
-    return true;
-  } else if (typeof _data === "object" && Object.keys(_data).length === 0) {
-    return true;
-  } else if (typeof _data === "string" && _data.trim().length === 0) {
-    return true;
-  } else {
-    return false;
-  }
+  return false;
 };
 
-export const validateUsername = (username: any, min = 3, max = 16) => {
-  const re = new RegExp(`^[a-zA-Z0-9_]{${min},${max}}$`);
-  return re.test(username);
-}
+/** Checks a username made of letters, digits and underscores with a length between `min` and `max`. */
+export const validateUsername = (username: unknown, min = 3, max = 16): boolean => {
+  if (typeof username !== "string") return false;
+  if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max < min) return false;
+  return username.length >= min && username.length <= max && /^[a-zA-Z0-9_]+$/.test(username);
+};
 
-export const validateURL = (url: any) => {
+/** Checks whether a string is an absolute URL that the WHATWG `URL` parser accepts. */
+export const validateURL = (url: unknown): boolean => {
+  if (typeof url !== "string" || url.trim() === "") return false;
   try {
     new URL(url);
     return true;
   } catch {
     return false;
   }
-}
+};
 
-export const validateCreditCard = (number: any) => {
-  const sanitized = number.replace(/\D/g, '');
-  let sum = 0, shouldDouble = false;
+/**
+ * Validates a credit/debit card number with the Luhn checksum (13-19 digits). Spaces and hyphens
+ * are allowed as separators. Pass long numbers as strings to avoid precision loss.
+ */
+export const validateCreditCard = (number: unknown): boolean => {
+  const input = toInputString(number);
+  if (input === null || !/^[\d\s-]+$/.test(input)) return false;
+  const sanitized = input.replace(/[\s-]/g, "");
+  if (sanitized.length < 13 || sanitized.length > 19) return false;
+  let sum = 0;
+  let shouldDouble = false;
   for (let i = sanitized.length - 1; i >= 0; i--) {
-    let digit = +sanitized[i];
+    let digit = Number(sanitized[i]);
     if (shouldDouble) {
       digit *= 2;
       if (digit > 9) digit -= 9;
@@ -239,9 +162,11 @@ export const validateCreditCard = (number: any) => {
     sum += digit;
     shouldDouble = !shouldDouble;
   }
-  return sanitized.length >= 13 && sanitized.length <= 19 && (sum % 10 === 0);
-}
+  return sum % 10 === 0;
+};
 
-export const validateIndianPAN = (pan: any) => {
-  return /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(pan.toUpperCase());
-}
+/** Validates an Indian PAN (`ABCDE1234F`). Case-insensitive. */
+export const validateIndianPAN = (pan: unknown): boolean => {
+  if (typeof pan !== "string") return false;
+  return /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan.toUpperCase());
+};
